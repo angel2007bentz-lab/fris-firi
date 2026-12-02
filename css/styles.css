@@ -1,0 +1,895 @@
+/* ==========================================================================
+   NEON DROP // Cyberpunk Battle Royale 3D
+   Metodología: Mobile-First estricta + unidades relativas (sin px en layouts)
+   ========================================================================== */
+
+:root {
+  --bg-void: #050711;
+  --bg-panel: rgba(10, 14, 28, 0.82);
+  --bg-panel-solid: #0b1022;
+  --neon-cyan: #00f0ff;
+  --neon-magenta: #ff007f;
+  --neon-yellow: #fcee0a;
+  --text-main: #e8f1ff;
+  --text-muted: #93a7c8;
+  --border-glow: rgba(0, 240, 255, 0.35);
+  --font-display: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Consolas', 'Courier New', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: var(--font-display);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+canvas,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+/* Contenedor principal a pantalla completa */
+.game-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 20%, #141d3d 0%, var(--bg-void) 75%);
+}
+
+.game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  z-index: 1;
+}
+
+/* Textura sutil tipo CRT / visor táctico */
+.scanline-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 240, 255, 0.02) 0rem,
+    rgba(0, 240, 255, 0.02) 0.0625rem,
+    transparent 0.0625rem,
+    transparent 0.25rem
+  );
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   LOBBY — Base Mobile (375px+)
+   ========================================================================== */
+.lobby-screen {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: linear-gradient(160deg, rgba(5, 7, 17, 0.72), rgba(14, 8, 28, 0.84));
+  backdrop-filter: blur(0.35rem);
+}
+
+.lobby-shell {
+  width: 100%;
+  max-width: 72rem;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 3vw, 1.75rem);
+}
+
+.lobby-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.cyber-badge {
+  display: inline-block;
+  padding: 0.28rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.7rem, 2.2vw, 0.8rem);
+  letter-spacing: 0.12em;
+  color: var(--neon-yellow);
+  background: rgba(252, 238, 10, 0.1);
+  border: 0.0625rem solid rgba(252, 238, 10, 0.5);
+}
+
+.game-title {
+  font-size: clamp(2.1rem, 9vw, 4.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 1.25rem rgba(0, 240, 255, 0.45);
+}
+
+.game-title span {
+  color: var(--neon-magenta);
+  text-shadow: 0 0 1.25rem rgba(255, 0, 127, 0.6);
+}
+
+.game-subtitle {
+  max-width: 55ch;
+  font-size: clamp(0.9rem, 2.6vw, 1.05rem);
+  color: var(--text-muted);
+}
+
+/* Grid 2D adaptable */
+.lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.cyber-card {
+  width: 100%;
+  background: var(--bg-panel);
+  border: 0.0625rem solid var(--border-glow);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-shadow: 0 0 1.5rem rgba(0, 240, 255, 0.08);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 1rem) 0,
+    100% 1rem,
+    100% 100%,
+    1rem 100%,
+    0 calc(100% - 1rem)
+  );
+}
+
+.cyber-card--primary {
+  border-color: rgba(255, 0, 127, 0.55);
+  box-shadow: 0 0 1.75rem rgba(255, 0, 127, 0.14);
+}
+
+.card-title {
+  font-family: var(--font-mono);
+  font-size: clamp(0.95rem, 2.8vw, 1.1rem);
+  letter-spacing: 0.08em;
+  color: var(--neon-cyan);
+}
+
+.stat-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.stat-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 0.0625rem solid rgba(147, 167, 200, 0.18);
+  font-size: 0.92rem;
+}
+
+.stat-list span {
+  color: var(--text-muted);
+}
+
+.stat-list strong {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+}
+
+.controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.control-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.control-tag {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  padding: 0.15rem 0.5rem;
+  color: var(--bg-void);
+  background: var(--neon-cyan);
+  font-weight: 700;
+}
+
+.control-tag--magenta {
+  background: var(--neon-magenta);
+  color: var(--text-main);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  color: var(--neon-yellow);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.0625rem solid rgba(252, 238, 10, 0.35);
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.btn-cyber {
+  cursor: pointer;
+  border: none;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.85rem 1.35rem;
+  font-size: clamp(0.82rem, 2.4vw, 0.95rem);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-cyber--primary {
+  width: 100%;
+  color: var(--bg-void);
+  background: linear-gradient(90deg, var(--neon-cyan), #4ff8ff);
+  box-shadow: 0 0 1.25rem rgba(0, 240, 255, 0.4);
+}
+
+.btn-cyber--primary:hover,
+.btn-cyber--primary:focus-visible {
+  transform: translateY(-0.1rem);
+  box-shadow: 0 0 1.75rem rgba(0, 240, 255, 0.7);
+}
+
+.btn-cyber--ghost {
+  color: var(--neon-cyan);
+  background: rgba(10, 14, 28, 0.8);
+  border: 0.0625rem solid var(--neon-cyan);
+  padding: 0.5rem 0.9rem;
+  font-size: 0.75rem;
+}
+
+.lobby-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.status-pill {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--neon-cyan);
+  background: rgba(0, 240, 255, 0.08);
+  border: 0.0625rem solid rgba(0, 240, 255, 0.3);
+  padding: 0.35rem 0.75rem;
+}
+
+/* ==========================================================================
+   HUD DE ARENA Y MODO TPS (Fase 2)
+   ========================================================================== */
+.arena-hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: clamp(0.65rem, 2vw, 1.15rem);
+  pointer-events: none;
+}
+
+.arena-hud > * {
+  pointer-events: auto;
+}
+
+.hud-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.hud-chip {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--bg-panel);
+  border-left: 0.2rem solid var(--neon-cyan);
+  padding: 0.4rem 0.75rem;
+  backdrop-filter: blur(0.25rem);
+}
+
+.hud-chip--meter {
+  min-width: clamp(7.5rem, 24vw, 11rem);
+  gap: 0.25rem;
+}
+
+.meter-track {
+  width: 100%;
+  height: 0.4rem;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.meter-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-yellow));
+  transition: width 0.1s linear;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.hud-value {
+  font-family: var(--font-mono);
+  font-size: clamp(0.78rem, 2vw, 0.92rem);
+  color: var(--text-main);
+}
+
+.hud-accent {
+  color: var(--neon-yellow);
+}
+
+/* Mira TPS central */
+.crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  pointer-events: none;
+  border: 0.08rem solid rgba(0, 240, 255, 0.75);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.crosshair.is-aiming {
+  transform: translate(-50%, -50%) scale(0.72);
+  border-color: var(--neon-magenta);
+}
+
+.crosshair-dot {
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: var(--neon-yellow);
+}
+
+.recon-hint {
+  position: fixed;
+  bottom: clamp(0.75rem, 2.5vw, 1.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(92vw, 44rem);
+  background: var(--bg-panel);
+  border: 0.0625rem solid rgba(255, 0, 127, 0.45);
+  padding: 0.6rem 1rem;
+  text-align: center;
+  font-size: clamp(0.75rem, 2vw, 0.85rem);
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   CONTROLES TÁCTILES (Mobile-First)
+   ========================================================================== */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.touch-look-zone {
+  position: absolute;
+  top: 18%;
+  right: 0;
+  bottom: 0;
+  left: 42%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-zone {
+  position: absolute;
+  left: clamp(0.9rem, 4vw, 2rem);
+  bottom: clamp(1rem, 4vh, 2.25rem);
+  width: clamp(6.75rem, 24vw, 8.75rem);
+  height: clamp(6.75rem, 24vw, 8.75rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-base {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(10, 14, 28, 0.55);
+  border: 0.1rem solid rgba(0, 240, 255, 0.45);
+  box-shadow: 0 0 1rem rgba(0, 240, 255, 0.18);
+}
+
+.joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, var(--neon-cyan), #007b8f);
+  border: 0.1rem solid #ffffff;
+  box-shadow: 0 0 0.9rem rgba(0, 240, 255, 0.6);
+}
+
+.touch-actions {
+  position: absolute;
+  right: clamp(0.75rem, 3.5vw, 2rem);
+  bottom: clamp(1rem, 4vh, 2.25rem);
+  z-index: 16;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  min-width: clamp(3.75rem, 13.5vw, 5rem);
+  min-height: clamp(2.45rem, 7.8vw, 3.25rem);
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.62rem, 1.85vw, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-main);
+  background: rgba(10, 14, 28, 0.78);
+  border: 0.08rem solid rgba(0, 240, 255, 0.55);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.touch-btn.is-active {
+  background: rgba(0, 240, 255, 0.32);
+  box-shadow: 0 0 0.85rem rgba(0, 240, 255, 0.5);
+}
+
+.touch-btn--primary {
+  border-color: var(--neon-yellow);
+  color: var(--neon-yellow);
+}
+
+.touch-btn--accent {
+  border-color: var(--neon-magenta);
+  color: var(--neon-magenta);
+}
+
+.touch-btn--fire {
+  border-color: #ff3864;
+  background: rgba(255, 0, 127, 0.24);
+  color: #ffffff;
+}
+
+.touch-btn--heal {
+  border-color: #39ff14;
+  color: #39ff14;
+}
+
+/* ==========================================================================
+   HUD DE COMBATE Y SUPERVIVENCIA (Fase 3 - Mobile-First)
+   ========================================================================== */
+.combat-hud {
+  position: fixed;
+  top: clamp(5.6rem, 17vw, 6.2rem);
+  left: clamp(0.65rem, 2vw, 1.15rem);
+  z-index: 15;
+  width: min(62vw, 21rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--bg-panel);
+  border: 0.0625rem solid var(--border-glow);
+  padding: 0.55rem 0.7rem;
+  backdrop-filter: blur(0.3rem);
+  pointer-events: none;
+}
+
+.vital-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.vital-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.vital-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.vital-label strong {
+  color: var(--text-main);
+}
+
+.meter-track--hp {
+  height: 0.48rem;
+}
+
+.meter-fill--hp {
+  background: linear-gradient(90deg, #ff2a6d, #39ff14);
+}
+
+.meter-track--shield {
+  height: 0.42rem;
+}
+
+.meter-fill--shield {
+  background: linear-gradient(90deg, #0077ff, var(--neon-cyan));
+}
+
+.weapon-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 0.0625rem solid rgba(147, 167, 200, 0.2);
+}
+
+.weapon-info,
+.medkit-badge {
+  display: flex;
+  flex-direction: column;
+}
+
+.weapon-name {
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 2.2vw, 0.88rem);
+  color: var(--neon-yellow);
+}
+
+.ammo-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.ammo-counter strong {
+  font-size: clamp(1.1rem, 3.2vw, 1.35rem);
+  color: var(--neon-cyan);
+}
+
+.loot-toast {
+  position: fixed;
+  top: clamp(13rem, 34vw, 15rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  max-width: 90vw;
+  padding: 0.4rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.74rem, 2.2vw, 0.88rem);
+  color: var(--bg-void);
+  background: var(--neon-yellow);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  box-shadow: 0 0 1rem rgba(252, 238, 10, 0.45);
+}
+
+/* ==========================================================================
+   TORMENTA, FEED DE BAJAS Y FIN DE PARTIDA (Fase 4 - Mobile-First)
+   ========================================================================== */
+.damage-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at center, transparent 52%, rgba(255, 0, 90, 0.72) 100%);
+  transition: opacity 0.16s ease;
+}
+
+.damage-vignette.is-active {
+  opacity: 1;
+}
+
+.storm-warning {
+  position: fixed;
+  top: clamp(11.6rem, 32vw, 13.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  width: min(92vw, 34rem);
+  padding: 0.45rem 0.85rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: clamp(0.68rem, 2vw, 0.82rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  background: rgba(255, 0, 90, 0.86);
+  border: 0.0625rem solid #ff99b8;
+  pointer-events: none;
+}
+
+.kill-feed {
+  position: fixed;
+  top: clamp(11.6rem, 40vw, 13.8rem);
+  right: clamp(0.65rem, 2vw, 1.15rem);
+  z-index: 15;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  max-width: min(55vw, 18rem);
+  pointer-events: none;
+}
+
+.kill-feed li {
+  background: rgba(10, 14, 28, 0.84);
+  border-right: 0.2rem solid var(--neon-magenta);
+  padding: 0.25rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.62rem, 1.8vw, 0.75rem);
+  color: var(--text-main);
+}
+
+.kill-feed li.is-player-kill {
+  border-right-color: var(--neon-yellow);
+  color: var(--neon-yellow);
+}
+
+.result-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: rgba(5, 7, 17, 0.84);
+  backdrop-filter: blur(0.4rem);
+}
+
+.result-card {
+  width: min(94vw, 34rem);
+  background: var(--bg-panel-solid);
+  border: 0.08rem solid var(--neon-cyan);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-shadow: 0 0 2.5rem rgba(0, 240, 255, 0.22);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 1rem) 0,
+    100% 1rem,
+    100% 100%,
+    1rem 100%,
+    0 calc(100% - 1rem)
+  );
+}
+
+.result-card.is-defeat {
+  border-color: var(--neon-magenta);
+  box-shadow: 0 0 2.5rem rgba(255, 0, 127, 0.22);
+}
+
+.result-title {
+  font-size: clamp(1.6rem, 6vw, 2.5rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--neon-yellow);
+}
+
+.result-card.is-defeat .result-title {
+  color: var(--neon-magenta);
+}
+
+.result-subtitle {
+  color: var(--text-muted);
+  font-size: clamp(0.85rem, 2.4vw, 0.98rem);
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0.75rem 0;
+  border-top: 0.0625rem solid rgba(147, 167, 200, 0.2);
+  border-bottom: 0.0625rem solid rgba(147, 167, 200, 0.2);
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.result-stat span {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.result-stat strong {
+  font-family: var(--font-mono);
+  font-size: clamp(1rem, 3vw, 1.35rem);
+  color: var(--neon-cyan);
+}
+
+.hud-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.minimap-wrapper {
+  position: fixed;
+  top: clamp(5.6rem, 17vw, 6.2rem);
+  right: clamp(0.65rem, 2vw, 1.15rem);
+  z-index: 15;
+  width: clamp(5rem, 21vw, 7.2rem);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 1rem rgba(0, 240, 255, 0.25);
+}
+
+.minimap-canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* En escritorio sin pantalla táctil, ocultar controles táctiles y ubicar HUD de combate abajo */
+@media (hover: hover) and (pointer: fine) and (min-width: 64rem) {
+  .touch-controls {
+    display: none;
+  }
+
+  .storm-warning {
+    top: 4.5rem;
+  }
+
+  .kill-feed {
+    top: 4.5rem;
+  }
+
+  .minimap-wrapper {
+    top: auto;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    width: 9.25rem;
+  }
+
+  .combat-hud {
+    top: auto;
+    bottom: 4.1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 34rem);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .vital-bars {
+    flex: 1 1 12rem;
+  }
+
+  .weapon-panel {
+    flex: 1 1 14rem;
+    border-top: none;
+    border-left: 0.0625rem solid rgba(147, 167, 200, 0.22);
+    padding-top: 0;
+    padding-left: 0.85rem;
+  }
+
+  .loot-toast {
+    top: 5.5rem;
+  }
+}
+
+/* ==========================================================================
+   BREAKPOINT TABLET (>= 48rem / ~768px)
+   ========================================================================== */
+@media (min-width: 48rem) {
+  .lobby-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .btn-cyber--primary {
+    width: auto;
+  }
+}
+
+/* ==========================================================================
+   BREAKPOINT ESCRITORIO (>= 75rem / ~1200px - 1440px+)
+   ========================================================================== */
+@media (min-width: 75rem) {
+  .lobby-shell {
+    gap: 2.25rem;
+  }
+
+  .cyber-card {
+    padding: 2rem;
+  }
+}
