@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fris firi</title>
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Import Map para Three.js (ES Modules sin paso de compilación) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Lienzo principal 3D WebGL -->
+  <main id="game-viewport" class="game-viewport" aria-label="Arena 3D Cyberpunk">
+    <canvas id="game-canvas" class="game-canvas"></canvas>
+    <div class="scanline-overlay" aria-hidden="true"></div>
+
+    <!-- Viñeta de daño y tormenta -->
+    <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+
+    <!-- HUD de Arena (Fase 4: Supervivientes, Bajas y Zona Segura) -->
+    <header id="arena-hud" class="arena-hud is-hidden" aria-live="polite">
+      <div class="hud-group">
+        <div class="hud-chip">
+          <span class="hud-label">VIVOS</span>
+          <strong id="hud-alive" class="hud-value hud-accent">10</strong>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">BAJAS</span>
+          <strong id="hud-kills" class="hud-value">0</strong>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">ZONA</span>
+          <strong id="hud-zone" class="hud-value">F1 · 12s</strong>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">POSTURA</span>
+          <strong id="hud-stance" class="hud-value">DE PIE</strong>
+        </div>
+        <div class="hud-chip hud-chip--meter">
+          <span class="hud-label">ENERGÍA SPRINT</span>
+          <div class="meter-track" aria-hidden="true">
+            <div id="hud-stamina-fill" class="meter-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud-actions-right">
+        <button id="btn-mute" class="btn-cyber btn-cyber--ghost" type="button" aria-pressed="false">
+          AUDIO: ON
+        </button>
+        <button id="btn-back-lobby" class="btn-cyber btn-cyber--ghost" type="button">
+          VOLVER AL LOBBY
+        </button>
+      </div>
+    </header>
+
+    <!-- Minimapa Táctico 2D (Fase 5) -->
+    <aside id="minimap-wrapper" class="minimap-wrapper is-hidden" aria-label="Minimapa táctico">
+      <canvas id="minimap-canvas" class="minimap-canvas" width="160" height="160"></canvas>
+    </aside>
+
+    <!-- Alerta de Tormenta -->
+    <div id="storm-warning" class="storm-warning is-hidden" role="alert">
+      ¡FUERA DE LA ZONA SEGURA! RECIBIENDO DAÑO ELECTROMAGNÉTICO
+    </div>
+
+    <!-- Feed de bajas -->
+    <ul id="kill-feed" class="kill-feed is-hidden" aria-live="polite"></ul>
+
+    <!-- HUD de Combate y Supervivencia (Fase 3) -->
+    <section id="combat-hud" class="combat-hud is-hidden" aria-label="Estado de combate">
+      <div class="vital-bars">
+        <div class="vital-row">
+          <span class="vital-label">SALUD <strong id="hud-hp-text">100</strong></span>
+          <div class="meter-track meter-track--hp">
+            <div id="hud-hp-fill" class="meter-fill meter-fill--hp"></div>
+          </div>
+        </div>
+        <div class="vital-row">
+          <span class="vital-label">ESCUDO <strong id="hud-shield-text">50</strong></span>
+          <div class="meter-track meter-track--shield">
+            <div id="hud-shield-fill" class="meter-fill meter-fill--shield"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="weapon-panel">
+        <div class="weapon-info">
+          <span class="hud-label">ARMA ACTIVA</span>
+          <strong id="hud-weapon-name" class="weapon-name">PISTOLA PULSO</strong>
+        </div>
+        <div class="ammo-counter">
+          <strong id="hud-ammo-mag">12</strong>
+          <span>/</span>
+          <span id="hud-ammo-reserve">48</span>
+        </div>
+        <div class="medkit-badge">
+          <span class="hud-label">BOTIQUÍN [E]</span>
+          <strong id="hud-medkits" class="hud-accent">1</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notificación de Loot / Estado de recarga -->
+    <div id="loot-toast" class="loot-toast is-hidden" role="status" aria-live="polite"></div>
+
+    <!-- Mira central TPS -->
+    <div id="crosshair" class="crosshair is-hidden" aria-hidden="true">
+      <span class="crosshair-dot"></span>
+    </div>
+
+    <!-- Aviso de captura de ratón (escritorio) -->
+    <aside id="recon-hint" class="recon-hint is-hidden">
+      <p id="hint-text">Haz clic en la arena para activar cámara (<kbd>WASD</kbd> mover · <kbd>Clic izq.</kbd>/<kbd>F</kbd> disparar · <kbd>R</kbd> recargar · <kbd>E</kbd> curar · <kbd>Q</kbd> arma).</p>
+    </aside>
+
+    <!-- Controles táctiles para móvil y tablet -->
+    <div id="touch-controls" class="touch-controls is-hidden" aria-label="Controles táctiles">
+      <div id="joystick-zone" class="joystick-zone">
+        <div class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div id="touch-look-zone" class="touch-look-zone" aria-hidden="true"></div>
+
+      <div class="touch-actions">
+        <button id="btn-touch-fire" class="touch-btn touch-btn--fire" type="button">DISPARAR</button>
+        <button id="btn-touch-aim" class="touch-btn touch-btn--secondary" type="button">AIM</button>
+        <button id="btn-touch-reload" class="touch-btn touch-btn--secondary" type="button">RECARGA</button>
+        <button id="btn-touch-medkit" class="touch-btn touch-btn--heal" type="button">CURAR</button>
+        <button id="btn-touch-switch" class="touch-btn touch-btn--secondary" type="button">ARMA</button>
+        <button id="btn-touch-crouch" class="touch-btn touch-btn--secondary" type="button">AGACHAR</button>
+        <button id="btn-touch-sprint" class="touch-btn touch-btn--accent" type="button">SPRINT</button>
+        <button id="btn-touch-jump" class="touch-btn touch-btn--primary" type="button">SALTAR</button>
+      </div>
+    </div>
+
+    <!-- Pantalla de Victoria / Eliminación (Fase 4) -->
+    <section id="match-result-screen" class="result-screen is-hidden" aria-labelledby="result-title">
+      <div id="result-card" class="result-card">
+        <span id="result-badge" class="cyber-badge">FIN DE PARTIDA</span>
+        <h2 id="result-title" class="result-title">VICTORIA CYBERPUNK</h2>
+        <p id="result-subtitle" class="result-subtitle">Eres el último operador en pie en Neo-Kowloon 09.</p>
+        <div class="result-stats">
+          <div class="result-stat">
+            <span>PUESTO</span>
+            <strong id="result-rank">#1</strong>
+          </div>
+          <div class="result-stat">
+            <span>BAJAS</span>
+            <strong id="result-kills">0</strong>
+          </div>
+          <div class="result-stat">
+            <span>TIEMPO</span>
+            <strong id="result-time">00:00</strong>
+          </div>
+        </div>
+        <div class="action-row">
+          <button id="btn-play-again" class="btn-cyber btn-cyber--primary" type="button">JUGAR DE NUEVO</button>
+          <button id="btn-result-lobby" class="btn-cyber btn-cyber--ghost" type="button">IR AL LOBBY</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pantalla de Lobby / Inicio (Mobile-First) -->
+    <section id="lobby-screen" class="lobby-screen" aria-labelledby="game-title">
+      <div class="lobby-shell">
+        <header class="lobby-header">
+          <span class="cyber-badge">NEON DROP // BATTLE ROYALE 3D</span>
+          <h1 id="game-title" class="game-title">NEON <span>DROP</span></h1>
+          <p class="game-subtitle">
+            Battle Royale 3D en tercera persona ambientado en una mega-urbe futurista bajo tormenta electromagnética.
+          </p>
+        </header>
+
+        <div class="lobby-grid">
+          <!-- Tarjeta principal de despliegue -->
+          <article class="cyber-card cyber-card--primary">
+            <h2 class="card-title">OPERACIÓN: ZONA CERO</h2>
+            <ul class="stat-list">
+              <li><span>Motor 3D</span><strong>Three.js WebGL</strong></li>
+              <li><span>Entorno</span><strong>Ciudad Neón + Coberturas</strong></li>
+              <li><span>Diseño</span><strong>Mobile-First (375 / 768 / 1440)</strong></li>
+            </ul>
+            <div class="action-row">
+              <button id="btn-deploy" class="btn-cyber btn-cyber--primary" type="button">
+                DESPLEGAR EN ARENA
+              </button>
+            </div>
+          </article>
+
+          <!-- Tarjeta de controles planeados -->
+          <article class="cyber-card">
+            <h2 class="card-title">CONTROLES PLANIFICADOS</h2>
+            <div class="controls-list">
+              <div class="control-item">
+                <span class="control-tag">ESCRITORIO</span>
+                <p><kbd>WASD</kbd> Movimiento · <kbd>SHIFT</kbd> Sprint · <kbd>ESPACIO</kbd> Salto · Ratón Apuntar/Disparar</p>
+              </div>
+              <div class="control-item">
+                <span class="control-tag control-tag--magenta">MÓVIL / TABLET</span>
+                <p>Joystick virtual izquierdo + giro táctil derecho + botones rápidos de disparo, salto y botiquín.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <footer class="lobby-footer">
+          <span id="webgl-status" class="status-pill">Inicializando motor WebGL...</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
